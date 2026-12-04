@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace VRStudy
 {
@@ -13,6 +13,7 @@ namespace VRStudy
     {
         public float floorHeight = 3.6f;
         public float descent = 90f;          // course totale sous le toit (m)
+        public float topDepth = 4f;          // haut de la zone de travail sous le toit (m) : la nacelle remonte jusque-là
         public float lowerSpeed = 0.35f;     // m/s (réel : 0,2 à 0,5)
         public float raiseSpeed = 0.5f;
         public float washSeconds = 9f;
@@ -27,7 +28,7 @@ namespace VRStudy
         float t0;
 
         public static WindowCleaners Create(Transform parent, Vector3 facadeTopWorld, Vector3 outwardNormal,
-                                            float descent, int seed = 3)
+                                            float descent, int seed = 3, float topDepth = 4f)
         {
             var go = new GameObject("WindowCleaners");
             go.transform.SetParent(parent, true);
@@ -36,6 +37,7 @@ namespace VRStudy
             go.transform.rotation = Quaternion.LookRotation(n, Vector3.up);   // +Z local = vers l'extérieur
             var w = go.AddComponent<WindowCleaners>();
             w.descent = descent;
+            w.topDepth = topDepth;
             w.seed = seed;
             w.Build();
             return w;
@@ -95,7 +97,7 @@ namespace VRStudy
             cableR = MakeCable(dark);
 
             var rng = new System.Random(seed);
-            y = 4f + (float)rng.NextDouble() * descent * 0.6f;
+            y = topDepth + (float)rng.NextDouble() * (descent - topDepth) * 0.6f;
             y = Mathf.Round(y / floorHeight) * floorHeight;
             target = y;
             wait = (float)rng.NextDouble() * washSeconds;
@@ -133,7 +135,7 @@ namespace VRStudy
             else
             {
                 if (goingUp) { goingUp = false; target = y + floorHeight; wait = 4f; }
-                else if (y + floorHeight > descent) { goingUp = true; target = 4f; wait = 3f; }
+                else if (y + floorHeight > descent) { goingUp = true; target = topDepth; wait = 3f; }
                 else { target = y + floorHeight; wait = washSeconds; }
             }
             Apply();

@@ -295,22 +295,19 @@ namespace VRStudy
                 c.hoistRange = 90f;
                 Debug.Log($"[VRStudy] Grue sur le toit ({b.c.x:0}, {b.h:0}, {b.c.y:0})");
             }
-            // laveurs : deux tours plus hautes que la plateforme, les plus proches, devant ou sur les côtés
-            var picked = new System.Collections.Generic.List<int>();
-            for (int k = 0; k < 2; k++)
+            // laveurs : sur la tour en diagonale avant droite, à mi-hauteur (zone de travail de 40 à 60 % sous le toit)
+            int best = -1; float bd = float.MaxValue;
+            for (int i = 0; i < boxes.Count; i++)
             {
-                int best = -1; float bd = float.MaxValue;
-                for (int i = 0; i < boxes.Count; i++)
-                {
-                    var b = boxes[i];
-                    if (picked.Contains(i) || b.h < 25f || b.c.y + b.size.y / 2f < -10f || b.b > -400f) continue;   // tours entières (pas les retraits)
-                    if (picked.Count > 0 && Mathf.Sign(boxes[picked[0]].c.x) == Mathf.Sign(b.c.x) && Mathf.Abs(b.c.x) > 20f) continue;   // un de chaque côté
-                    float dist = b.c.magnitude;
-                    if (dist < 40f || dist > 220f) continue;
-                    if (dist < bd) { bd = dist; best = i; }
-                }
-                if (best < 0) break;
-                picked.Add(best);
+                var b = boxes[i];
+                if (b.h < 25f || b.b > -400f || b.c.x < 20f || b.c.y < 20f) continue;   // tours entières, devant à droite
+                float ang = Vector2.Angle(new Vector2(1f, 1f), b.c);
+                float dist = b.c.magnitude;
+                if (dist > 250f || ang > 35f) continue;
+                if (dist + ang < bd) { bd = dist + ang; best = i; }
+            }
+            if (best >= 0)
+            {
                 var t = boxes[best];
                 // face tournée vers la plateforme : axe dominant de la direction tour -> plateforme
                 Vector2 to = -t.c;
@@ -322,8 +319,9 @@ namespace VRStudy
                 // décalée vers la plateforme le long de la façade, pour rester dans le champ de vision
                 float along = Mathf.Clamp(Vector3.Dot(tan, new Vector3(-t.c.x, 0, -t.c.y)), -halfU * 0.6f, halfU * 0.6f);
                 Vector3 top = new Vector3(t.c.x, t.h, t.c.y) + n * (half + 0.6f) + tan * along;
-                WindowCleaners.Create(WorldRoot, WorldRoot.TransformPoint(top), WorldRoot.TransformDirection(n), Mathf.Min(160f, t.h + 140f), seed + 71 + k);
-                Debug.Log($"[VRStudy] Laveurs de vitres sur la tour ({t.c.x:0}, {t.c.y:0}), sommet {t.h:0} m");
+                float H = t.h - t.b;
+                WindowCleaners.Create(WorldRoot, WorldRoot.TransformPoint(top), WorldRoot.TransformDirection(n), H * 0.6f, seed + 71, H * 0.4f);
+                Debug.Log($"[VRStudy] Laveurs de vitres sur la tour ({t.c.x:0}, {t.c.y:0}), sommet {t.h:0} m, travail de {t.h - H * 0.4f:0} à {t.h - H * 0.6f:0} m");
             }
         }
 

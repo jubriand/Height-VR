@@ -61,8 +61,9 @@ public static class ScenePreview
             ("11_pied", new Vector3(86, 0, 0)),
             ("12_pied_zoom", new Vector3(87, 0, 0)),
             ("13_voisines", new Vector3(5, 0, 0)),
-            ("14_laveurs_gauche", new Vector3(-8, -80, 0)),
-            ("15_laveurs_droite", new Vector3(-8, 78, 0)),
+            
+            ("14_laveurs_diag", new Vector3(45, 40, 0)),
+            ("16_laveurs_zoom", new Vector3(60, 40, 0)),
         };
         var rt = new RenderTexture(1600, 1200, 24) { antiAliasing = 4 };
         var tex = new Texture2D(1600, 1200, TextureFormat.RGB24, false);
@@ -70,7 +71,7 @@ public static class ScenePreview
         {
             // vues du pied de la tour : penché au-dessus du bord avant de la plateforme (zoom : détail du parvis)
             bool foot = v.name.StartsWith("11") || v.name.StartsWith("12");
-            cam.fieldOfView = v.name.StartsWith("12") ? 14f : v.name.StartsWith("13") ? 110f : 90f;
+            cam.fieldOfView = v.name.StartsWith("16") ? 22f : v.name.StartsWith("12") ? 14f : v.name.StartsWith("13") ? 110f : 90f;
             camGo.transform.SetPositionAndRotation(foot ? eye + new Vector3(0, -0.2f, 1.35f) : eye, Quaternion.Euler(v.euler));
             foreach (var d in Object.FindObjectsOfType<VRStudy.CloudDrift>()) d.Apply(cam, 0f);
             foreach (var b in Object.FindObjectsOfType<VRStudy.AxisBillboards>()) b.Apply(cam);
