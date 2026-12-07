@@ -18,7 +18,9 @@ namespace VRStudy
     public enum VibrationOutput
     {
         UdpToPc,     // le Quest envoie un message réseau ; le PC joue explosion.wav sur sa sortie jack
-        LocalAudio   // explosion.wav joué par l'application elle-même (sortie audio du casque / de Link)
+        LocalAudio,  // explosion.wav joué par l'application elle-même (sortie audio du casque / de Link)
+        PcLink       // application sur le PC Windows (Quest Link) : son HRTF du casque, chaise sur une 2e sortie
+                     // du PC et trigger BIOPAC (boîtier MMBT-S) programmés pour le même instant (PcSync/)
     }
 
     /// <summary>
@@ -73,6 +75,20 @@ namespace VRStudy
         public string pcAddress = "192.168.1.10";
         public int pcPort = 9050;
         [Range(0f, 1f)] public float vibrationLocalVolume = 1.0f;
+
+        [Header("Synchro PC (Vibration Output = PcLink, build Windows + Quest Link)")]
+        [Tooltip("Partie du nom Windows de la sortie audio de la chaise (ex. \"Realtek\", \"USB\"). Ne doit pas être la sortie par défaut.")]
+        public string chairDeviceName = "Realtek";
+        [Tooltip("WASAPI exclusif : latence faible et stable, aucun son Windows ne peut partir dans la chaise.")]
+        public bool chairExclusive = true;
+        public int chairBufferMs = 10;
+        [Tooltip("Port du boîtier MMBT-S : \"auto\" (même règle que la v3) ou ex. \"COM5\".")]
+        public string biopacPort = "auto";
+        [Tooltip("Durée des impulsions vers le BIOPAC (ms). Doit couvrir au moins 2 échantillons AcqKnowledge.")]
+        public float biopacPulseMs = 10f;
+        [Tooltip("Marge (ms) entre la commande et le départ de la sortie la plus lente : une frame + un tampon audio.")]
+        public float pcSyncLeadMs = 30f;
+        public int pcSyncCalibrationClicks = 40;
 
         [Header("Option visuelle")]
         public bool platformTremor = false;          // tremblement visuel de la plateforme avec la vibration

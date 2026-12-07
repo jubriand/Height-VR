@@ -20,3 +20,5 @@
 *.aar filter=lfs diff=lfs merge=lfs -text
 *.jar filter=lfs diff=lfs merge=lfs -text
 *.zip filter=lfs diff=lfs merge=lfs -text
+# NAudio (≈180 ko chacun) : hors LFS
+Assets/Plugins/NAudio/*.dll -filter -diff -merge -text
