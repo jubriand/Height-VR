@@ -24,7 +24,8 @@ namespace VRStudy
     /// nécessaire (Meta XR Audio SDK conseillé) : sans lui, Unity ne fait qu'un panoramique gauche/droite.
     ///
     /// Vibration : explosion.wav envoyé vers le transducteur branché sur un jack, soit par le PC
-    /// (message UDP, voir analysis/vibration_server.py), soit joué directement par l'application.
+    /// (message UDP, voir analysis/vibration_server.py), soit joué directement par l'application,
+    /// soit (PcLink) programmé avec le son du casque et le trigger BIOPAC par PcStimulusSync.
     /// </summary>
     public class StimulusController : MonoBehaviour
     {
@@ -56,6 +57,9 @@ namespace VRStudy
         bool soundMissing;
         float requestedGainDb, appliedGainDb;
         int count;
+
+        PcStimulusSync sync;
+        bool PcLink => cfg != null && cfg.vibrationOutput == VibrationOutput.PcLink && sync != null;
 
         UdpClient udp;
         IPEndPoint pcEndPoint;
@@ -109,6 +113,12 @@ namespace VRStudy
             vibSrc.volume = cfg.vibrationLocalVolume;
 
             if (HasVibration && cfg.vibrationOutput == VibrationOutput.UdpToPc) OpenUdp();
+            if (cfg.vibrationOutput == VibrationOutput.PcLink)
+            {
+                sync = PcStimulusSync.Ensure(cfg);
+                if (HasVibration && vibClip == null)
+                    Debug.LogError("[VRStudy] PcLink : StudySession > Vibration Clip (explosion.wav) est vide, la chaise ne vibrera pas.");
+            }
 
             if (data != null)
             {
@@ -124,7 +134,8 @@ namespace VRStudy
                     $"sound_gain_requested_db={F(requestedGainDb)};sound_gain_applied_db={F(appliedGainDb)};" +
                     $"target_level_dba={F(cfg.targetLevelDbA)};calibrated_on={cfg.soundCalibratedOn};system_volume={AndroidVolume.Describe()};" +
                     $"vibration_clip={(vibClip != null ? vibClip.name : "none")};" +
-                    $"vibration_output={cfg.vibrationOutput};spatializer={AudioSettings.GetSpatializerPluginName()}");
+                    $"vibration_output={cfg.vibrationOutput};spatializer={AudioSettings.GetSpatializerPluginName()}" +
+                    (PcLink ? ";" + sync.Describe() : ""));
                 if (soundMissing)
                     data.Event("stimulus_sound_missing", 0, StimulusAudio.ResourcePath);
             }
@@ -147,7 +158,8 @@ namespace VRStudy
             if (!plan.TryGetValue(block, out var set) || !set.Contains(trialInBlock)) return -1f;
             float delay = Mathf.Lerp(onsetDelayRange.x, onsetDelayRange.y, (float)rng.NextDouble());
             StartCoroutine(Fire(block, trialInBlock, delay));
-            return delay;
+            // PcLink : le stimulus physique part après la marge de programmation et la latence la plus longue
+            return PcLink ? delay + (float)sync.ExpectedDelay() : delay;
         }
 
         /// <summary>Déclenchement manuel pour vérifier le matériel (écran de départ, touche T).</summary>
@@ -161,6 +173,53 @@ namespace VRStudy
             bool test = trialInBlock < 0;
             if (!test) count++;
             double onset = StudyClock.Seconds;
+
+            // --- position de la source : devant / derrière la tête (direction horizontale du regard)
+            Vector3 pos = Vector3.zero;
+            if (HasSound && soundClip != null)
+            {
+                var cam = Camera.main;
+                Vector3 head = cam != null ? cam.transform.position : Vector3.up * 1.6f;
+                Vector3 fwd = cam != null ? cam.transform.forward : Vector3.forward;
+                fwd.y = 0; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
+                pos = head + (IsBack ? -fwd : fwd) * cfg.soundDistance;
+                soundSrc.transform.position = pos;
+                LastSourcePosition = pos;
+            }
+
+            string soundInfo = "none", vibInfo = "none";
+            if (PcLink)
+            {
+                // son du casque, vibration et trigger BIOPAC programmés pour le même instant physique
+                bool snd = HasSound && soundClip != null;
+                bool vib = HasVibration && vibClip != null;
+                onset = sync.Schedule(snd ? soundSrc : null, snd ? soundClip : null, vib ? vibClip : null, 0,
+                                      test ? "test" : $"stim{count}");
+                if (snd) soundInfo = $"{(IsBack ? "back" : "front")};src_x={F(pos.x)};src_y={F(pos.y)};src_z={F(pos.z)};gain_db={F(appliedGainDb)};scheduled";
+                else if (HasSound) soundInfo = "missing_clip";
+                vibInfo = vib ? "pc_link_scheduled" : (HasVibration ? "pc_link_missing_clip" : "none");
+                while (StudyClock.Seconds < onset) yield return null;   // StudyState suit l'instant physique
+            }
+            else
+            {
+                // --- son spatialisé devant / derrière la tête
+                if (HasSound && soundClip != null)
+                {
+                    soundSrc.PlayOneShot(soundClip, 1f);
+                    soundInfo = $"{(IsBack ? "back" : "front")};src_x={F(pos.x)};src_y={F(pos.y)};src_z={F(pos.z)};" +
+                                $"gain_db={F(appliedGainDb)};system_volume={AndroidVolume.Describe()}";
+                }
+                else if (HasSound) soundInfo = "missing_clip";
+
+                // --- vibration
+                if (HasVibration)
+                {
+                    if (cfg.vibrationOutput == VibrationOutput.UdpToPc) vibInfo = SendUdp(test ? 0 : count);
+                    else if (vibClip != null) { vibSrc.PlayOneShot(vibClip, 1f); vibInfo = "local"; }
+                    else vibInfo = "local_missing_clip";
+                }
+            }
+
             if (!test)
             {
                 StudyState.StimulusActive = true;
@@ -168,35 +227,10 @@ namespace VRStudy
                 StudyState.LastStimulusOnset = onset;
             }
 
-            // --- son spatialisé devant / derrière la tête
-            string soundInfo = "none";
-            if (HasSound && soundClip != null)
-            {
-                var cam = Camera.main;
-                Vector3 head = cam != null ? cam.transform.position : Vector3.up * 1.6f;
-                Vector3 fwd = cam != null ? cam.transform.forward : Vector3.forward;
-                fwd.y = 0; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
-                Vector3 pos = head + (IsBack ? -fwd : fwd) * cfg.soundDistance;
-                soundSrc.transform.position = pos;
-                LastSourcePosition = pos;
-                soundSrc.PlayOneShot(soundClip, 1f);
-                soundInfo = $"{(IsBack ? "back" : "front")};src_x={F(pos.x)};src_y={F(pos.y)};src_z={F(pos.z)};" +
-                            $"gain_db={F(appliedGainDb)};system_volume={AndroidVolume.Describe()}";
-            }
-            else if (HasSound) soundInfo = "missing_clip";
-
-            // --- vibration
-            string vibInfo = "none";
-            if (HasVibration)
-            {
-                if (cfg.vibrationOutput == VibrationOutput.UdpToPc) vibInfo = SendUdp(test ? 0 : count);
-                else if (vibClip != null) { vibSrc.PlayOneShot(vibClip, 1f); vibInfo = "local"; }
-                else vibInfo = "local_missing_clip";
-            }
-
             if (data != null)
                 data.Event(test ? "stimulus_test" : "stimulus_onset", block,
-                    $"index={(test ? 0 : count)};trial_in_block={trialInBlock};condition={Condition};delay_s={F(delay)};sound={soundInfo};vibration={vibInfo}");
+                    $"index={(test ? 0 : count)};trial_in_block={trialInBlock};condition={Condition};delay_s={F(delay)};sound={soundInfo};vibration={vibInfo}" +
+                    (PcLink ? $";physical_onset_s={F(onset)}" : ""));
 
             bool tremor = cfg.platformTremor && HasVibration && rig != null;
             float dur = Mathf.Max(cfg.stimulusDuration, 0.05f);

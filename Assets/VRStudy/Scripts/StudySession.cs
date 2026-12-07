@@ -21,7 +21,7 @@ namespace VRStudy
         public float standOffset = 0.25f;
         [Tooltip("Un matériau Lit de ton projet (URP/Lit ou Standard). Conseillé pour le build Quest.")]
         public Material templateMaterial;
-        [Tooltip("explosion.wav (1 s), utilisé seulement si Vibration Output = LocalAudio. En UdpToPc, c'est le PC qui le joue.")]
+        [Tooltip("explosion.wav (1 s, Load Type = Decompress On Load), utilisé si Vibration Output = LocalAudio ou PcLink (joué sur la sortie audio de la chaise). En UdpToPc, c'est le PC qui le joue.")]
         public AudioClip vibrationClip;
 
         EnvironmentBuilder env;

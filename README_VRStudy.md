@@ -59,9 +59,10 @@ C'est la tâche **TNT 1-back du pré-test** (`tnt_1back_pretest.py`), reprise à
 | 5 | `VibrationOnly` | aucun | oui |
 
 - **Son** : uniquement le **bruit blanc** retenu à l'issue du pré-test (c'est lui qui provoque le plus de sursaut), `Assets/VRStudy/Resources/VRStudy/bruit_blanc.wav`, copie exacte de `pretest_TNT/sons/bruit_blanc.wav` (1000 ms, mono 16 bits 48 kHz, montée de 1 ms). Il est joué à 1,5 m devant ou derrière la tête (direction horizontale du regard au moment du stimulus), à **90 dB(A) LAFmax au casque** après calibration (section 5). Il n'y a plus de son provisoire ni de champ *Stimulus Sound* : si le fichier manque, l'erreur est notée (`stimulus_sound_missing`).
-- **Vibration** : `explosion.wav` (1 s) envoyé vers le transducteur branché sur un jack. Deux modes (*Config > Vibration Output*) :
+- **Vibration** : `explosion.wav` (1 s) envoyé vers le transducteur branché sur un jack. Trois modes (*Config > Vibration Output*) :
   - `UdpToPc` (par défaut) : le Quest envoie un message réseau au PC, qui joue `explosion.wav` sur la sortie jack choisie avec `analysis/vibration_server.py`. Le PC renvoie un accusé de réception, ce qui permet de mesurer la latence (`vibration_ack` dans `_events.csv`). Le PC et le casque doivent être sur le même réseau Wi-Fi. Renseigne l'adresse IP du PC dans *Pc Address*.
   - `LocalAudio` : l'application joue elle-même `explosion.wav` (champ *Vibration Clip*). C'est utile si le transducteur est branché sur la sortie audio du casque ou du PC en Link. Attention : il reçoit alors aussi le son du stimulus.
+  - `PcLink` : l'application tourne sur le PC Windows (Quest Link). Le son HRTF part au casque (écouteurs sur le jack du Quest), `explosion.wav` part sur une 2e sortie audio du PC (entité `VibrationChair`), et le boîtier MMBT-S marque le BIOPAC, le tout programmé pour le même instant après calibration des latences. Voir [docs/synchro_pc_link.md](docs/synchro_pc_link.md).
 - **Option** : *Platform Tremor* ajoute un tremblement visuel de la plateforme pendant la vibration. Cette option est désactivée par défaut.
 - **Tester le matériel** : sur l'écran de départ (mode acquisition), la gâchette latérale gauche (grip) ou la touche T joue le stimulus de la condition affichée. C'est aussi possible pendant la phase d'habituation, et c'est alors noté `stimulus_test` dans le journal.
 
