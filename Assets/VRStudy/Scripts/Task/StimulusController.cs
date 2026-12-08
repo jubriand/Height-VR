@@ -19,8 +19,9 @@ namespace VRStudy
     /// Planification (pseudo-aléatoire reproductible), comme le pré-test : dans chaque bloc listé (2 et 4),
     /// un essai est tiré parmi les essais 3 à 10 ; le stimulus démarre en même temps que son calcul.
     ///
-    /// Son : AudioSource 3D placée à "soundDistance" devant ou derrière la tête (direction horizontale
-    /// du regard au moment du stimulus). Pour distinguer devant/derrière, un spatialiseur HRTF est
+    /// Son : AudioSource 3D fixe dans la scène (SoundStage), à "soundDistance" de la chaise, à hauteur d'oreille.
+    /// Son azimut est tiré dans un cône de ±"soundConeHalfAngle" autour de l'axe chaise-écran, derrière l'écran
+    /// ou, en miroir, derrière la chaise. Il ne dépend pas de l'orientation de la tête. Pour distinguer devant/derrière, un spatialiseur HRTF est
     /// nécessaire (Meta XR Audio SDK conseillé) : sans lui, Unity ne fait qu'un panoramique gauche/droite.
     ///
     /// Vibration : explosion.wav envoyé vers le transducteur branché sur un jack, soit par le PC
@@ -52,6 +53,7 @@ namespace VRStudy
         Vector3 rigRest;
         System.Random rng;
         readonly Dictionary<int, HashSet<int>> plan = new Dictionary<int, HashSet<int>>();
+        readonly Dictionary<int, float> azimuths = new Dictionary<int, float>();   // azimut de la source, par bloc
         AudioSource soundSrc, vibSrc;
         AudioClip soundClip, vibClip;
         bool soundMissing;
@@ -122,16 +124,20 @@ namespace VRStudy
 
             if (data != null)
             {
+                var azRng = AzimuthRng(seed);
                 foreach (int b in cfg.stimulusBlocks)
                 {
                     var chosen = PickTrials(trialsPerBlock);
                     plan[b] = chosen;
-                    data.Event("stimulus_plan", b, "trials_in_block=" + string.Join(";", chosen.OrderBy(x => x)));
+                    azimuths[b] = DrawAzimuth(azRng, cfg);
+                    data.Event("stimulus_plan", b, "trials_in_block=" + string.Join(";", chosen.OrderBy(x => x)) +
+                                                   (HasSound ? $";src_azimuth_deg={F(azimuths[b])}" : ""));
                 }
                 data.Event("stimulus_condition", 0,
                     $"condition={Condition};startle_sound_enabled={(cfg.startleSoundEnabled ? 1 : 0)};sound={(HasSound ? (IsBack ? "back" : "front") : "none")};vibration={(HasVibration ? 1 : 0)};" +
                     $"sound_clip={(HasSound ? (soundMissing ? "missing" : StimulusAudio.ClipName) : "none")};" +
                     $"sound_gain_requested_db={F(requestedGainDb)};sound_gain_applied_db={F(appliedGainDb)};" +
+                    $"sound_frame=scene;sound_cone_half_angle_deg={F(cfg.soundConeHalfAngle)};sound_distance_m={F(cfg.soundDistance)};" +
                     $"target_level_dba={F(cfg.targetLevelDbA)};calibrated_on={cfg.soundCalibratedOn};system_volume={AndroidVolume.Describe()};" +
                     $"vibration_clip={(vibClip != null ? vibClip.name : "none")};" +
                     $"vibration_output={cfg.vibrationOutput};spatializer={AudioSettings.GetSpatializerPluginName()}" +
@@ -142,6 +148,13 @@ namespace VRStudy
         }
 
         public bool BlockHasStimuli(int block) => plan.ContainsKey(block);
+
+        /// <summary>Générateur propre aux azimuts : le tirage des essais (rng) reste celui des versions précédentes.</summary>
+        public static System.Random AzimuthRng(int seed) => new System.Random(seed ^ 0x2545f491);
+
+        /// <summary>Azimut uniforme dans [-demi-angle, +demi-angle], dans le repère de la scène.</summary>
+        public static float DrawAzimuth(System.Random r, StudyConfig cfg) =>
+            (float)(r.NextDouble() * 2.0 - 1.0) * cfg.soundConeHalfAngle;
 
         HashSet<int> PickTrials(int total)
         {
@@ -157,15 +170,17 @@ namespace VRStudy
         {
             if (!plan.TryGetValue(block, out var set) || !set.Contains(trialInBlock)) return -1f;
             float delay = Mathf.Lerp(onsetDelayRange.x, onsetDelayRange.y, (float)rng.NextDouble());
-            StartCoroutine(Fire(block, trialInBlock, delay));
+            StartCoroutine(Fire(block, trialInBlock, delay, azimuths[block]));
             // PcLink : le stimulus physique part après la marge de programmation et la latence la plus longue
             return PcLink ? delay + (float)sync.ExpectedDelay() : delay;
         }
 
         /// <summary>Déclenchement manuel pour vérifier le matériel (écran de départ, touche T).</summary>
-        public void TestNow() => StartCoroutine(Fire(0, -1, 0f));
+        /// <param name="azimuthDeg">azimut imposé (calibration : 0) ; null = au hasard dans le cône</param>
+        public void TestNow(float? azimuthDeg = null) =>
+            StartCoroutine(Fire(0, -1, 0f, azimuthDeg ?? DrawAzimuth(new System.Random(), cfg)));
 
-        IEnumerator Fire(int block, int trialInBlock, float delay)
+        IEnumerator Fire(int block, int trialInBlock, float delay, float azimuthDeg)
         {
             double target = StudyClock.Seconds + delay;
             while (StudyClock.Seconds < target) yield return null;
@@ -174,17 +189,17 @@ namespace VRStudy
             if (!test) count++;
             double onset = StudyClock.Seconds;
 
-            // --- position de la source : devant / derrière la tête (direction horizontale du regard)
+            // --- position de la source : cône devant / derrière, fixe dans la scène (indépendant du casque)
             Vector3 pos = Vector3.zero;
+            string where = "";
             if (HasSound && soundClip != null)
             {
-                var cam = Camera.main;
-                Vector3 head = cam != null ? cam.transform.position : Vector3.up * 1.6f;
-                Vector3 fwd = cam != null ? cam.transform.forward : Vector3.forward;
-                fwd.y = 0; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
-                pos = head + (IsBack ? -fwd : fwd) * cfg.soundDistance;
+                pos = SoundStage.Position(IsBack, azimuthDeg, cfg.soundDistance);
                 soundSrc.transform.position = pos;
                 LastSourcePosition = pos;
+                // src_azimuth_deg : dans la scène ; head_azimuth_deg : par rapport au regard à cet instant
+                where = $"{(IsBack ? "back" : "front")};src_azimuth_deg={F(azimuthDeg)};head_azimuth_deg={F(SoundStage.HeadAzimuth(pos))};" +
+                        $"src_x={F(pos.x)};src_y={F(pos.y)};src_z={F(pos.z)};gain_db={F(appliedGainDb)}";
             }
 
             string soundInfo = "none", vibInfo = "none";
@@ -195,7 +210,7 @@ namespace VRStudy
                 bool vib = HasVibration && vibClip != null;
                 onset = sync.Schedule(snd ? soundSrc : null, snd ? soundClip : null, vib ? vibClip : null, 0,
                                       test ? "test" : $"stim{count}");
-                if (snd) soundInfo = $"{(IsBack ? "back" : "front")};src_x={F(pos.x)};src_y={F(pos.y)};src_z={F(pos.z)};gain_db={F(appliedGainDb)};scheduled";
+                if (snd) soundInfo = where + ";scheduled";
                 else if (HasSound) soundInfo = "missing_clip";
                 vibInfo = vib ? "pc_link_scheduled" : (HasVibration ? "pc_link_missing_clip" : "none");
                 while (StudyClock.Seconds < onset) yield return null;   // StudyState suit l'instant physique
@@ -206,8 +221,7 @@ namespace VRStudy
                 if (HasSound && soundClip != null)
                 {
                     soundSrc.PlayOneShot(soundClip, 1f);
-                    soundInfo = $"{(IsBack ? "back" : "front")};src_x={F(pos.x)};src_y={F(pos.y)};src_z={F(pos.z)};" +
-                                $"gain_db={F(appliedGainDb)};system_volume={AndroidVolume.Describe()}";
+                    soundInfo = where + $";system_volume={AndroidVolume.Describe()}";
                 }
                 else if (HasSound) soundInfo = "missing_clip";
 

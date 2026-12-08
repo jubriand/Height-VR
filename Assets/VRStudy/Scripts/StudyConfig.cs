@@ -58,7 +58,10 @@ namespace VRStudy
         [Header("Son spatialisé (bruit blanc, cible 90 dB(A) au casque)")]
         [Tooltip("Bruit blanc de sursaut joué aux blocs 2 et 4. Coupé pour l'instant : cocher pour le réactiver (la vibration n'est pas concernée).")]
         public bool startleSoundEnabled = false;
-        public float soundDistance = 1.5f;           // m devant / derrière la tête
+        [Tooltip("Distance (m) entre la position nominale de la tête (assis sur la chaise) et la source. Doit dépasser l'écran.")]
+        public float soundDistance = 1.5f;
+        [Tooltip("Demi-angle (degrés) du cône où la source est tirée au hasard, dans le repère de la scène : 0 = de la chaise vers l'écran. Devant : -30 à +30 ; derrière : cône symétrique. 0 = toujours dans l'axe.")]
+        [Range(0f, 80f)] public float soundConeHalfAngle = 30f;
         [Tooltip("Niveau visé au casque, en dB(A) LAFmax (sonomètre : pondération A, Fast, maximum maintenu). Information seulement : le niveau réel se règle avec les deux gains ci-dessous.")]
         public float targetLevelDbA = 90f;
         [Tooltip("Gain (dB) du bruit blanc joué devant. Réglé par l'écran de calibration du casque (enregistré sur le casque, prioritaire sur cette valeur).")]

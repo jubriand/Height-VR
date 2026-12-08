@@ -65,6 +65,9 @@ namespace VRStudy
         {
             env.mode = mode;
             env.Build();
+            // repère du son : tête nominale au-dessus de la chaise (même géométrie que Recenter), axe vers l'écran
+            SoundStage.Attach(env.WorldRoot, env.seated ? new Vector3(0f, env.seatHeight + seatedEyeAboveSeat, env.chairZ)
+                                                        : new Vector3(0f, 1.6f, -standOffset));
             if (display != null) Destroy(display.gameObject);
             display = new GameObject("TaskDisplay").AddComponent<TaskDisplay>();
             display.Init(env.ScreenAnchor, env.screenSize);
@@ -171,7 +174,7 @@ namespace VRStudy
                     player = new GameObject("SoundCalibration").AddComponent<StimulusController>();
                     player.Init(cfg, null, null, 0, 0,
                                 isBack ? StimulusCondition.BackSound : StimulusCondition.FrontSound, null);
-                    player.TestNow();
+                    player.TestNow(0f);   // calibration dans l'axe : mesure répétable
                 }
 
                 string F1(float v) => v.ToString("+0.0;-0.0;0.0", System.Globalization.CultureInfo.InvariantCulture);
@@ -225,6 +228,7 @@ namespace VRStudy
             StimulusController p = null;
             int played = 0, correct = 0;
             bool? isBack = null;       // son en attente de réponse
+            float azimuth = 0f;        // gardé pour « rejouer »
             string feedback = "";
             double markerUntil = 0;
             var marker = MakeMarker();
@@ -234,14 +238,14 @@ namespace VRStudy
             {
                 var inp = StudyInput.Instance;
                 bool play = false;
-                if (inp.Down(StudyAction.Yes)) { isBack = rnd.Next(2) == 1; play = true; feedback = ""; marker.SetActive(false); }
+                if (inp.Down(StudyAction.Yes)) { isBack = rnd.Next(2) == 1; azimuth = StimulusController.DrawAzimuth(rnd, cfg); play = true; feedback = ""; marker.SetActive(false); }
                 if (inp.Down(StudyAction.Test) && isBack.HasValue) play = true;
                 if (play)
                 {
                     if (p != null) Destroy(p.gameObject);
                     p = new GameObject("SoundTrial").AddComponent<StimulusController>();
                     p.Init(cfg, null, null, 0, 0, isBack.Value ? StimulusCondition.BackSound : StimulusCondition.FrontSound, null);
-                    p.TestNow();
+                    p.TestNow(azimuth);
                 }
                 bool ansFront = inp.Down(StudyAction.Up), ansBack = inp.Down(StudyAction.Down);
                 if ((ansFront || ansBack) && isBack.HasValue && p != null)

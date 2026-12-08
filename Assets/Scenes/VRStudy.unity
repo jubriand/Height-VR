@@ -4040,7 +4040,7 @@ MonoBehaviour:
     stimulusDuration: 1
     useConditionOverride: 0
     conditionOverride: 0
-    startleSoundEnabled: 0
+    startleSoundEnabled: 1
     soundDistance: 1.5
     targetLevelDbA: 90
     soundGainFrontDb: 0
@@ -4056,7 +4056,7 @@ MonoBehaviour:
     imuSampleRateHz: 72
   standOffset: 0.25
   templateMaterial: {fileID: 2100000, guid: 7303d5c5a75a0fc409b885f1deb067c3, type: 2}
-  vibrationClip: {fileID: 0}
+  vibrationClip: {fileID: 8300000, guid: 2cee24c7709649148636195571dd61b3, type: 3}
   seatedEyeAboveSeat: 0.78
 --- !u!4 &1516527368
 Transform:

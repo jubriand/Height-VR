@@ -207,11 +207,7 @@ namespace VRStudy
             Debug.Log($"[VRStudy] Calibration {(compensate ? "VÉRIFICATION (avec compensation)" : "MESURE (sans compensation)")} : {n} clics. AcqKnowledge doit enregistrer.");
             for (int i = 0; i < n; i++)
             {
-                var cam = Camera.main;
-                Vector3 head = cam != null ? cam.transform.position : Vector3.up * 1.2f;
-                Vector3 fwd = cam != null ? cam.transform.forward : Vector3.forward;
-                fwd.y = 0; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();
-                clickSrc.transform.position = head + fwd * cfg.soundDistance;
+                clickSrc.transform.position = SoundStage.Position(false, 0f, cfg.soundDistance);   // dans l'axe, derrière l'écran
                 Schedule(clickSrc, headClick, chairClick, BiopacMarkers.Stimulus, compensate ? "verif" : "calib", compensate);
                 yield return new WaitForSeconds(UnityEngine.Random.Range(1.2f, 1.8f));
             }

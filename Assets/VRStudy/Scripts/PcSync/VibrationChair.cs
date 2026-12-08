@@ -4,6 +4,7 @@ using UnityEngine;
 #if UNITY_STANDALONE_WIN
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 #endif
 
 namespace VRStudy
