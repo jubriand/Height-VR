@@ -89,6 +89,8 @@ namespace VRStudy
         [Tooltip("Marge (ms) entre la commande et le départ de la sortie la plus lente : une frame + un tampon audio.")]
         public float pcSyncLeadMs = 30f;
         public int pcSyncCalibrationClicks = 40;
+        [Tooltip("Impulsion de synchro sur le canal 4 du BIOPAC (bit Marqueur du MMBT-S) toutes les ~N s pendant la session (intervalle tiré entre 0,8 et 1,2 × N). Sert à recaler le fichier LSL (XDF) sur le BIOPAC, dérive comprise. 0 = désactivé.")]
+        public float biopacSyncPulseS = 10f;
 
         [Header("Option visuelle")]
         public bool platformTremor = false;          // tremblement visuel de la plateforme avec la vibration
@@ -96,5 +98,11 @@ namespace VRStudy
         [Header("Enregistrement")]
         public bool logEveryFrame = true;            // sinon : imuSampleRateHz
         public float imuSampleRateHz = 72f;
+
+        [Header("LSL (Lab Streaming Layer, enregistrement LabRecorder en XDF)")]
+        [Tooltip("Ouvre les flux VRStudy_HeadIMU, _Events, _Trials, _Results et _Stimuli. Sans bibliothèque LSL (ex. Quest autonome), se désactive tout seul.")]
+        public bool lslEnabled = true;
+        [Tooltip("Fréquence annoncée du flux IMU (Hz). 0 = irrégulière : chaque échantillon garde l'instant réel de l'image (recommandé).")]
+        public float lslImuNominalHz = 0f;
     }
 }

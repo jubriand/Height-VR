@@ -29,6 +29,30 @@ namespace VRStudy
         /// <summary>Phase du participant : "salle_blanche" (pré-test / entraînement) ou "hauteur" (acquisition).</summary>
         public string Phase => Environment == EnvironmentMode.Height.ToString() ? "hauteur" : "salle_blanche";
 
+        public static readonly string[] TrialsHeader =
+        {
+            "participant", "environment", "condition", "block", "block_has_stimuli", "is_training",
+            "trial", "operation", "onset_unix_ms", "onset_t_s", "end_t_s",
+            "operand_a", "operator", "operand_b", "result", "is_target", "responded", "rt_ms", "outcome",
+            "late_response", "late_rt_ms",
+            "stimulus_in_trial", "stimulus_onset_from_trial_ms", "time_since_last_stimulus_ms"
+        };
+
+        public static readonly string[] EventsHeader =
+        {
+            "unix_ms", "t_s", "event", "block", "detail"
+        };
+
+        public static readonly string[] ResultsHeader =
+        {
+            "ligne", "participant", "phase", "condition",
+            "block", "block_name", "is_training", "trial",
+            "operation", "result", "is_target", "block_sound", "sound_on_trial",
+            "onset_unix_ms", "onset_exp_s", "responded", "rt_ms", "outcome",
+            "stimulus_onset_unix_ms", "stimulus_onset_exp_s", "stimulus_from_calc_ms",
+            "n_trials", "n_targets", "hits", "misses", "false_alarms", "correct_rejections", "mean_rt_hits_ms"
+        };
+
         public DataSession(string participantId, EnvironmentMode env, StudyConfig cfg, int seed)
         {
             ParticipantId = participantId;
@@ -52,26 +76,14 @@ namespace VRStudy
                 "accel_derived_x_m_s2", "accel_derived_y_m_s2", "accel_derived_z_m_s2",
                 "src_angvel", "src_accel", "tracked");
 
-            Trials = new CsvWriter(P("trials.csv"),
-                "participant", "environment", "condition", "block", "block_has_stimuli", "is_training",
-                "trial", "operation", "onset_unix_ms", "onset_t_s", "end_t_s",
-                "operand_a", "operator", "operand_b", "result", "is_target", "responded", "rt_ms", "outcome",
-                "late_response", "late_rt_ms",
-                "stimulus_in_trial", "stimulus_onset_from_trial_ms", "time_since_last_stimulus_ms");
+            Trials = new CsvWriter(P("trials.csv"), TrialsHeader).MirrorTo(LslStreams.Trials, "onset_t_s");
 
-            Events = new CsvWriter(P("events.csv"),
-                "unix_ms", "t_s", "event", "block", "detail");
+            Events = new CsvWriter(P("events.csv"), EventsHeader).MirrorTo(LslStreams.Events, "t_s");
 
             // Fichier récapitulatif, au format de P<id>_<date>_essais.csv du pré-test (mêmes colonnes,
             // mêmes noms), avec en plus la phase, la condition, l'horodatage des stimuli et une ligne
             // de résultats par bloc (ligne = "bloc") après les lignes d'essais (ligne = "essai").
-            Results = new CsvWriter(P("resultats.csv"),
-                "ligne", "participant", "phase", "condition",
-                "block", "block_name", "is_training", "trial",
-                "operation", "result", "is_target", "block_sound", "sound_on_trial",
-                "onset_unix_ms", "onset_exp_s", "responded", "rt_ms", "outcome",
-                "stimulus_onset_unix_ms", "stimulus_onset_exp_s", "stimulus_from_calc_ms",
-                "n_trials", "n_targets", "hits", "misses", "false_alarms", "correct_rejections", "mean_rt_hits_ms");
+            Results = new CsvWriter(P("resultats.csv"), ResultsHeader).MirrorTo(LslStreams.Results, "onset_exp_s");
 
             var meta = new SessionMeta
             {
@@ -89,6 +101,10 @@ namespace VRStudy
             };
             File.WriteAllText(P("session.json"), JsonUtility.ToJson(meta, true));
             Event("session_start", 0, Folder);
+            // écart d'horloge : lsl_time = t_s + lsl_minus_study_s (permet de relier les CSV au fichier XDF)
+            Event("lsl", 0, LslStreams.Enabled
+                ? "on;lsl_minus_study_s=" + LslStreams.OffsetSeconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                : "off");
             Debug.Log($"[VRStudy] Données enregistrées dans {Folder}");
         }
 

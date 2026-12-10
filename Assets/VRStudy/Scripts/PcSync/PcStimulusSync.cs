@@ -175,15 +175,41 @@ namespace VRStudy
 
         void Write(int ev, string kind, int mask, string label, double tCall, double tOnset, double tCmd, double tActual, double late, bool comp)
         {
-            log?.WriteLine($"{ev},{kind},{mask},{label},{F(tCall)},{F(tOnset)},{F(tCmd)},{F(tActual)},{(double.IsNaN(late) ? "" : late.ToString("0.00", CultureInfo.InvariantCulture))},{(comp ? 1 : 0)},{F(StudyClock.UnixMs)}");
+            string row = $"{ev},{kind},{mask},{label},{F(tCall)},{F(tOnset)},{F(tCmd)},{F(tActual)},{(double.IsNaN(late) ? "" : late.ToString("0.00", CultureInfo.InvariantCulture))},{(comp ? 1 : 0)},{F(StudyClock.UnixMs)}";
+            log?.WriteLine(row);
+            // flux LSL VRStudy_Stimuli : commande horodatée à l'instant physique visé, départ réel sinon
+            LslStreams.PushSyncRow(row, tOnset, tActual);
         }
 
         // ------------------------------------------------------------------ calibration (C / V)
         void Update()
         {
+            SyncPulseTick();
             if (Calibrating || StudyState.Phase != "setup") return;
             if (KeyDown('c')) StartCoroutine(Calibrate(false));
             else if (KeyDown('v')) StartCoroutine(Calibrate(true));
+        }
+
+        // ------------------------------------------------------------------ impulsions de synchro (canal 4)
+        double nextSyncPulse = -1;
+
+        /// <summary>
+        /// Pendant la session (hors écran de départ), une impulsion sur le bit Marqueur (canal 4) toutes les
+        /// ~biopacSyncPulseS secondes, à intervalle irrégulier pour que l'appariement avec le BIOPAC soit
+        /// sans ambiguïté. Chaque envoi réel part dans sync_log.csv et dans le flux LSL VRStudy_Stimuli
+        /// (trigger_sent, masque 8) : tools/lsl/xdf_vers_csv.py s'en sert pour recaler le XDF sur le BIOPAC.
+        /// </summary>
+        void SyncPulseTick()
+        {
+            if (cfg.biopacSyncPulseS <= 0 || Trigger == null || !Trigger.IsReady || Calibrating) return;
+            if (StudyState.Phase == "setup") { nextSyncPulse = -1; return; }
+            double now = StudyClock.Seconds;
+            if (nextSyncPulse < 0) nextSyncPulse = now + 1.0;
+            if (now < nextSyncPulse) return;
+            double t = now + 0.02;
+            Trigger.Schedule(BiopacMarkers.Marqueur, t);
+            Write(-1, "sync_pulse_cmd", BiopacMarkers.Marqueur, "sync", now, t, t, double.NaN, double.NaN, false);
+            nextSyncPulse = now + cfg.biopacSyncPulseS * UnityEngine.Random.Range(0.8f, 1.2f);
         }
 
         static bool KeyDown(char k)

@@ -1,5 +1,6 @@
 {
     "dependencies":  {
+                         "com.labstreaminglayer.lsl4unity":  "https://github.com/labstreaminglayer/LSL4Unity.git#75d54ab160edaf02d2173350bbd91f1afbdb66d8",
                          "com.unity.ide.rider":  "3.1.0",
                          "com.unity.ide.visualstudio":  "2.0.26",
                          "com.unity.modules.accessibility":  "1.0.0",

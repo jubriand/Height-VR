@@ -45,6 +45,8 @@ namespace VRStudy
             if (PlayerPrefs.HasKey(PrefGainBack)) config.soundGainBackDb = PlayerPrefs.GetFloat(PrefGainBack);
             config.soundCalibratedOn = PlayerPrefs.GetString(PrefCalibDate, "");
             if (config.forceMaxSystemVolume) AndroidVolume.SetMax();
+            // flux LSL ouverts dès le lancement : LabRecorder peut les cocher avant la session
+            LslStreams.Ensure(config, DataSession.EventsHeader, DataSession.TrialsHeader, DataSession.ResultsHeader);
             if (FindObjectOfType<StudyInput>() == null) gameObject.AddComponent<StudyInput>();
             // la caméra suit la tête (sinon le décor reste collé au regard)
             var mainCam = Camera.main;

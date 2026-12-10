@@ -68,6 +68,8 @@ C'est la tâche **TNT 1-back du pré-test** (`tnt_1back_pretest.py`), reprise à
 
 ## 4. Fichiers produits
 
+**LSL** : toutes ces données (IMU, essais TNT, événements, stimuli) partent aussi en flux LSL, à enregistrer avec LabRecorder dans un fichier XDF et à recaler sur le BIOPAC. Voir [docs/synchro_lsl.md](docs/synchro_lsl.md).
+
 Sur le Quest : `Android/data/<nom du paquet>/files/VRStudy/P007/` (visible depuis l'explorateur Windows quand le casque est branché en USB, ou `adb pull /sdcard/Android/data/<paquet>/files/VRStudy`). Dans l'éditeur : menu **VR Study > Ouvrir le dossier des données**.
 
 Pour chaque passation, préfixe `P007_Height_20261123-151000` :

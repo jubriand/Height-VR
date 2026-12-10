@@ -54,7 +54,8 @@ Même boîtier et même règle que la v3 (`channel_map.json` : canal = bit + 1, 
 
 | Bit | Canal | Sens |
 |---|---|---|
-| 1, 2, 3 | 2, 3, 4 | REC/STOP, phase, marqueur M (v3, inchangés) |
+| 1, 2 | 2, 3 | REC/STOP, phase (v3, inchangés) |
+| 3 | **4** | marqueur M de la v3 ; pendant la session, **impulsion de synchro toutes les 8 à 12 s** pour recaler le fichier LSL (voir [synchro_lsl.md](synchro_lsl.md)) |
 | 4 | **5** | début du stimulus (et clics de calibration) |
 | 5 | **6** | le stimulus contient le son du casque |
 | 6 | **7** | le stimulus contient la vibration |

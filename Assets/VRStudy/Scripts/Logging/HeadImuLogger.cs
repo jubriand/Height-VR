@@ -27,6 +27,7 @@ namespace VRStudy
         double prevT, lastSample = -1;
         long frame;
         float flushTimer;
+        readonly float[] lslBuf = new float[LslStreams.ImuChannels.Length];
 
         void OnEnable()
         {
@@ -119,6 +120,23 @@ namespace VRStudy
              .Add(accDer.x).Add(accDer.y).Add(accDer.z)
              .Add(srcAng).Add(srcAcc).Add(tracked);
             w.EndRow();
+
+            // même échantillon vers LSL (flux VRStudy_HeadIMU), horodaté au même instant que la ligne CSV
+            if (LslStreams.Enabled)
+            {
+                int k = 0;
+                void V(Vector3 v) { lslBuf[k++] = v.x; lslBuf[k++] = v.y; lslBuf[k++] = v.z; }
+                V(pos);
+                lslBuf[k++] = rot.x; lslBuf[k++] = rot.y; lslBuf[k++] = rot.z; lslBuf[k++] = rot.w;
+                lslBuf[k++] = Wrap(e.x); lslBuf[k++] = Wrap(e.y); lslBuf[k++] = Wrap(e.z);
+                V(angVel); V(acc); V(angDer); V(accDer);
+                lslBuf[k++] = tracked ? 1 : 0;
+                lslBuf[k++] = StudyState.Block;
+                lslBuf[k++] = StudyState.TrialInBlock;
+                lslBuf[k++] = StudyState.StimulusActive ? 1 : 0;
+                lslBuf[k++] = StudyState.StimulusIndex;
+                LslStreams.Imu.Push(lslBuf, t);
+            }
         }
 
         static float Wrap(float deg) => deg > 180f ? deg - 360f : deg;
