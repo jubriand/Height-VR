@@ -29,3 +29,7 @@ crashlytics-build.properties
 # Données de passation (participants) : ne pas versionner
 /Data/
 /Sessions/
+
+# Python
+__pycache__/
+*.pyc
