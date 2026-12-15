@@ -189,6 +189,34 @@ public static class QuestSetup
     }
 
     [MenuItem("VR Study/Quest : compiler l'APK")]
+    /// <summary>
+    /// APK installable à côté de la version principale : -executeMethod QuestSetup.BuildVariant -vrstudySuffix verre
+    /// -> paquet fr.phd.vrstudy.verre, nom « VRStudy verre » (réglages du projet remis ensuite).
+    /// </summary>
+    public static void BuildVariant()
+    {
+        string suffix = "verre";
+        var args = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "-vrstudySuffix") suffix = args[i + 1];
+        var android = NamedBuildTarget.Android;
+        string oldId = PlayerSettings.GetApplicationIdentifier(android), oldName = PlayerSettings.productName;
+        PlayerSettings.SetApplicationIdentifier(android, "fr.phd.vrstudy." + suffix);
+        PlayerSettings.productName = "VRStudy " + suffix;
+        bool batch = Application.isBatchMode;
+        try
+        {
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = Path.GetFullPath($"../build/VRStudy_{suffix}.apk"),
+                target = BuildTarget.Android, targetGroup = BuildTargetGroup.Android, options = BuildOptions.None
+            });
+            Debug.Log($"[QuestSetup] Build variante {suffix} : {report.summary.result} -> {report.summary.outputPath}");
+            if (batch) { PlayerSettings.SetApplicationIdentifier(android, oldId); PlayerSettings.productName = oldName; EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1); }
+        }
+        finally { PlayerSettings.SetApplicationIdentifier(android, oldId); PlayerSettings.productName = oldName; }
+    }
+
     public static void Build()
     {
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
