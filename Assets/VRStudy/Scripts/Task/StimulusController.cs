@@ -37,6 +37,8 @@ namespace VRStudy
         public StimulusCondition Condition { get; private set; }
         /// <summary>Position de la dernière source sonore jouée (repère visuel de l'essai d'écoute).</summary>
         public Vector3 LastSourcePosition { get; private set; }
+        /// <summary>État du spatialiseur relevé pendant le dernier son (affiché dans l'essai d'écoute).</summary>
+        public static string LastHrtfInfo { get; private set; } = "";
         public bool HasSound => Condition != StimulusCondition.VibrationOnly && (cfg == null || cfg.startleSoundEnabled);
         public bool HasVibration => Condition == StimulusCondition.FrontSoundVibration ||
                                     Condition == StimulusCondition.BackSoundVibration ||
@@ -91,7 +93,8 @@ namespace VRStudy
 
             // son du stimulus : uniquement le bruit blanc du pré-test, avec le gain calibré pour la direction
             requestedGainDb = IsBack ? cfg.soundGainBackDb : cfg.soundGainFrontDb;
-            soundClip = HasSound ? StimulusAudio.Scaled(requestedGainDb, out appliedGainDb) : null;
+            // + indice avant / arrière (bandes de Blauert) si frontBackCueDb > 0
+            soundClip = HasSound ? StimulusAudio.Scaled(requestedGainDb, IsBack, cfg.frontBackCueDb, out appliedGainDb) : null;
             soundMissing = HasSound && soundClip == null;
             if (HasSound && appliedGainDb < requestedGainDb - 0.01f)
                 Debug.LogWarning($"[VRStudy] Gain demandé {requestedGainDb:0.0} dB plafonné à {appliedGainDb:0.0} dB (crête -1 dBFS).");
@@ -137,7 +140,7 @@ namespace VRStudy
                     $"condition={Condition};startle_sound_enabled={(cfg.startleSoundEnabled ? 1 : 0)};sound={(HasSound ? (IsBack ? "back" : "front") : "none")};vibration={(HasVibration ? 1 : 0)};" +
                     $"sound_clip={(HasSound ? (soundMissing ? "missing" : StimulusAudio.ClipName) : "none")};" +
                     $"sound_gain_requested_db={F(requestedGainDb)};sound_gain_applied_db={F(appliedGainDb)};" +
-                    $"sound_frame=scene;sound_cone_half_angle_deg={F(cfg.soundConeHalfAngle)};sound_distance_m={F(cfg.soundDistance)};" +
+                    $"front_back_cue_db={F(cfg.frontBackCueDb)};sound_frame=scene;sound_cone_half_angle_deg={F(cfg.soundConeHalfAngle)};sound_distance_m={F(cfg.soundDistance)};" +
                     $"target_level_dba={F(cfg.targetLevelDbA)};calibrated_on={cfg.soundCalibratedOn};system_volume={AndroidVolume.Describe()};" +
                     $"vibration_clip={(vibClip != null ? vibClip.name : "none")};" +
                     $"vibration_output={cfg.vibrationOutput};spatializer={AudioSettings.GetSpatializerPluginName()}" +
@@ -248,8 +251,20 @@ namespace VRStudy
 
             bool tremor = cfg.platformTremor && HasVibration && rig != null;
             float dur = Mathf.Max(cfg.stimulusDuration, 0.05f);
+            bool hrtfChecked = !(HasSound && soundClip != null);
             while (StudyClock.Seconds - onset < dur)
             {
+                // preuve que le HRTF traite bien ce son : nombre de voix actives dans Meta XR Audio pendant la lecture
+                if (!hrtfChecked && StudyClock.Seconds - onset > 0.1)
+                {
+                    hrtfChecked = true;
+                    bool okVoices = soundSrc.GetSpatializerFloat(8, out float voices);   // P_READONLY_NUM_VOICES
+                    string info = $"spatializer={AudioSettings.GetSpatializerPluginName()};spatialize={(soundSrc.spatialize ? 1 : 0)};" +
+                                  $"hrtf_voices={(okVoices ? F(voices) : "unavailable")};playing={(soundSrc.isPlaying ? 1 : 0)}";
+                    Debug.Log("[VRStudy] HRTF : " + info);
+                    LastHrtfInfo = info;
+                    data?.Event("stimulus_hrtf", block, info);
+                }
                 if (tremor)
                 {
                     float u = (float)(StudyClock.Seconds - onset);

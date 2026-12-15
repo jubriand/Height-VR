@@ -26,13 +26,14 @@ namespace VRStudy
         public CsvWriter Events { get; }
         /// <summary>Récapitulatif au format du pré-test (essais + résultats par bloc), écrit au fil de l'eau.</summary>
         public CsvWriter Results { get; }
-        /// <summary>Phase du participant : "salle_blanche" (pré-test / entraînement) ou "hauteur" (acquisition).</summary>
-        public string Phase => Environment == EnvironmentMode.Height.ToString() ? "hauteur" : "salle_blanche";
+        /// <summary>Phase du participant : "salle_blanche" (pré-test), "hauteur" ou "hauteur_verre" (acquisition).</summary>
+        public string Phase { get; }
 
         public DataSession(string participantId, EnvironmentMode env, StudyConfig cfg, int seed)
         {
             ParticipantId = participantId;
             Environment = env.ToString();
+            Phase = env.PhaseName();   // salle_blanche, hauteur ou hauteur_verre
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
             Folder = Path.Combine(Application.persistentDataPath, "VRStudy", participantId);
             Prefix = $"{participantId}_{Environment}_{stamp}";

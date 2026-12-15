@@ -3,7 +3,21 @@ using UnityEngine;
 
 namespace VRStudy
 {
-    public enum EnvironmentMode { NeutralRoom, Height }
+    /// <summary>Salle blanche (pré-test), hauteur (plateforme en bois), hauteur avec plancher et planche en verre.</summary>
+    public enum EnvironmentMode { NeutralRoom, Height, HeightGlass }
+
+    public static class EnvironmentModes
+    {
+        /// <summary>Vrai pour les deux scènes en hauteur (bois et verre) : même ville, mêmes stimuli.</summary>
+        public static bool IsHeight(this EnvironmentMode m) => m == EnvironmentMode.Height || m == EnvironmentMode.HeightGlass;
+        /// <summary>Nom de phase dans les fichiers : salle_blanche, hauteur, hauteur_verre.</summary>
+        public static string PhaseName(this EnvironmentMode m) =>
+            m == EnvironmentMode.Height ? "hauteur" : m == EnvironmentMode.HeightGlass ? "hauteur_verre" : "salle_blanche";
+        public static string Label(this EnvironmentMode m) =>
+            m == EnvironmentMode.Height ? "Acquisition (hauteur)" : m == EnvironmentMode.HeightGlass ? "Acquisition (hauteur, planche en verre)" : "Pré-test (salle blanche)";
+        /// <summary>Mode suivant (+1) ou précédent (-1) : salle blanche, hauteur, hauteur verre.</summary>
+        public static EnvironmentMode Cycle(this EnvironmentMode m, int step) => (EnvironmentMode)((((int)m + step) % 3 + 3) % 3);
+    }
 
     /// <summary>Les 5 conditions inter-sujets : chaque participant garde la même pour les blocs 2 et 4.</summary>
     public enum StimulusCondition
@@ -68,6 +82,8 @@ namespace VRStudy
         [Range(-40f, 9f)] public float soundGainFrontDb = 0f;
         [Tooltip("Gain (dB) du bruit blanc joué derrière (le filtrage HRTF change le niveau aux oreilles).")]
         [Range(-40f, 9f)] public float soundGainBackDb = 0f;
+        [Tooltip("Indice avant / arrière ajouté au bruit blanc avant le HRTF (bandes directionnelles de Blauert : 4 kHz devant, 1 kHz derrière), en dB. 0 = HRTF seul. Refaire la calibration après un changement.")]
+        [Range(0f, 12f)] public float frontBackCueDb = 6f;
         [Tooltip("Met le volume média du Quest au maximum au début de chaque session : la calibration est faite à ce volume.")]
         public bool forceMaxSystemVolume = true;
         [Tooltip("Date de la dernière calibration enregistrée sur le casque (rempli automatiquement).")]

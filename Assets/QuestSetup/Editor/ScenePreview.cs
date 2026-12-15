@@ -11,6 +11,26 @@ using UnityEngine;
 /// </summary>
 public static class ScenePreview
 {
+    static VRStudy.EnvironmentMode previewMode = VRStudy.EnvironmentMode.Height;
+    static string previewDir = "../preview";
+    static readonly (string name, Vector3 euler)[] GlassViews =
+    {
+        ("verre_1_face", new Vector3(12, 0, 0)),
+        ("verre_2_plongee", new Vector3(70, 0, 0)),
+        ("verre_3_sous_la_chaise", new Vector3(88, 0, 0)),
+        ("verre_4_gauche_bas", new Vector3(55, -60, 0)),
+        ("verre_5_planche", new Vector3(38, 175, 0)),
+        ("verre_6_droite_bas", new Vector3(65, 70, 0)),
+    };
+
+    /// <summary>Variante « planche en verre » : mêmes réglages, vues vers le bas, dans ../preview/verre.</summary>
+    [MenuItem("VR Study/Aperçu planche en verre (PNG)")]
+    public static void RenderGlass()
+    {
+        previewMode = VRStudy.EnvironmentMode.HeightGlass; previewDir = "../preview/verre";
+        try { Render(); } finally { previewMode = VRStudy.EnvironmentMode.Height; previewDir = "../preview"; }
+    }
+
     [MenuItem("VR Study/Aperçu de l'environnement (PNG)")]
     public static void Render()
     {
@@ -24,11 +44,11 @@ public static class ScenePreview
         var envGo = new GameObject("Env");
         var env = envGo.AddComponent<VRStudy.EnvironmentBuilder>();
         env.templateMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/VRStudyLit.mat");
-        env.mode = VRStudy.EnvironmentMode.Height;
+        env.mode = previewMode;
         env.Build();
         var disp = new GameObject("TaskDisplay").AddComponent<VRStudy.TaskDisplay>();
         disp.Init(env.ScreenAnchor, env.screenSize);
-        disp.Show("Participant  P001\nAcquisition (hauteur)", 0.5f);
+        disp.Show("Participant  P001\n" + VRStudy.EnvironmentModes.Label(previewMode), 0.5f);
         disp.Hints(new VRStudy.ControllerHints.Hint(VRStudy.StudyAction.Up, "participant / mode"),
                    new VRStudy.ControllerHints.Hint(VRStudy.StudyAction.Redo, "clic : calibrer le son"),
                    new VRStudy.ControllerHints.Hint(VRStudy.StudyAction.Test, "tester son + vibration"),
@@ -36,7 +56,7 @@ public static class ScenePreview
                    new VRStudy.ControllerHints.Hint(VRStudy.StudyAction.Next, "commencer"),
                    new VRStudy.ControllerHints.Hint(VRStudy.StudyAction.Recenter, "recentrer (assis bien droit)"));
 
-        string dir = Path.GetFullPath("../preview");
+        string dir = Path.GetFullPath(previewDir);
         Directory.CreateDirectory(dir);
         Vector3 eye = new Vector3(0, 1.2f, env.chairZ);
         // manettes « tenues en main » (même modèle que celui suivi au casque) pour vérifier leur aspect
@@ -46,7 +66,7 @@ public static class ScenePreview
             cm.transform.position = eye + new Vector3(x, -0.38f, 0.30f);
             cm.transform.rotation = Quaternion.Euler(15f, -x * 60f, 0);
         }
-        var views = new (string name, Vector3 euler)[]
+        var views = previewMode == VRStudy.EnvironmentMode.HeightGlass ? GlassViews : new (string name, Vector3 euler)[]
         {
             ("1_face", new Vector3(12, 0, 0)),
             ("2_plongee", new Vector3(70, 0, 0)),

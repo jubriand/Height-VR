@@ -56,7 +56,7 @@ namespace VRStudy
             mode = startMode;
             // acquisition = même participant que le pré-test qui vient d'avoir lieu ; pré-test = participant suivant
             int last = PlayerPrefs.GetInt(PrefKey, 0);
-            participant = mode == EnvironmentMode.Height ? Mathf.Max(1, last) : last + 1;
+            participant = mode.IsHeight() ? Mathf.Max(1, last) : last + 1;
             BuildEnvironment();
             StartCoroutine(Setup());
         }
@@ -83,14 +83,14 @@ namespace VRStudy
             while (true)
             {
                 var cond = StimulusController.ConditionFor(participant, config);
-                string phase = mode == EnvironmentMode.Height ? "Acquisition (hauteur)" : "Pré-test (salle blanche)";
-                string condText = mode == EnvironmentMode.Height ? $"\nCondition {(int)cond + 1} : {ConditionLabel(cond)}{(config.startleSoundEnabled ? "" : " (bruit blanc coupé)")}" : "";
-                string calib = mode == EnvironmentMode.Height
+                string phase = mode.Label();
+                string condText = mode.IsHeight() ? $"\nCondition {(int)cond + 1} : {ConditionLabel(cond)}{(config.startleSoundEnabled ? "" : " (bruit blanc coupé)")}" : "";
+                string calib = mode.IsHeight()
                     ? (string.IsNullOrEmpty(config.soundCalibratedOn) ? "\n<size=58>Son non calibré</size>"
                                                                       : $"\n<size=58>Son calibré le {config.soundCalibratedOn}</size>")
                     : "";
                 display.Show($"Participant  P{participant:000}\n{phase}{condText}{calib}", 0.5f);
-                if (mode == EnvironmentMode.Height)
+                if (mode.IsHeight())
                     display.Hints(H(StudyAction.Up, "participant / mode"), H(StudyAction.Redo, "clic : calibrer le son"),
                                   H(StudyAction.Test, "tester son + vibration"), H(StudyAction.Yes, "essai d'écoute devant / derrière"),
                                   H(StudyAction.Next, "commencer"), H(StudyAction.Recenter, "recentrer (assis bien droit)"));
@@ -101,26 +101,26 @@ namespace VRStudy
                 var inp = StudyInput.Instance;
                 if (inp.Down(StudyAction.Up)) participant++;
                 if (inp.Down(StudyAction.Down)) participant = Mathf.Max(1, participant - 1);
-                if (inp.Down(StudyAction.Left) || inp.Down(StudyAction.Right))
+                if (inp.Down(StudyAction.Left) || inp.Down(StudyAction.Right))  // salle blanche -> hauteur -> hauteur verre
                 {
-                    mode = mode == EnvironmentMode.Height ? EnvironmentMode.NeutralRoom : EnvironmentMode.Height;
+                    mode = mode.Cycle(inp.Down(StudyAction.Left) ? -1 : 1);
                     BuildEnvironment();
                     Recenter();
                 }
-                if (inp.Down(StudyAction.Test) && mode == EnvironmentMode.Height)
+                if (inp.Down(StudyAction.Test) && mode.IsHeight())
                 {
                     if (tester != null) Destroy(tester.gameObject);
                     tester = new GameObject("StimulusTester").AddComponent<StimulusController>();
                     tester.Init(config, null, env.PlatformRig, 0, 0, cond, vibrationClip);
                     tester.TestNow();
                 }
-                if (inp.Down(StudyAction.Yes) && mode == EnvironmentMode.Height)
+                if (inp.Down(StudyAction.Yes) && mode.IsHeight())
                 {
                     if (tester != null) Destroy(tester.gameObject);
                     yield return ListeningTrial();
                     continue;
                 }
-                if (inp.Down(StudyAction.Redo) && mode == EnvironmentMode.Height)
+                if (inp.Down(StudyAction.Redo) && mode.IsHeight())
                 {
                     if (tester != null) Destroy(tester.gameObject);
                     yield return CalibrateSound();
@@ -258,13 +258,17 @@ namespace VRStudy
                     marker.SetActive(true);
                     markerUntil = StudyClock.Seconds + 3.0;
                     Debug.Log($"[VRStudy] Essai d'écoute : son {(isBack.Value ? "derrière" : "devant")}, réponse {(ansBack ? "derrière" : "devant")} ({correct}/{played})");
+                    SaveListeningAnswer(isBack.Value, azimuth, ansBack, ok, cfg.frontBackCueDb);
                     isBack = null;
                 }
                 if (marker.activeSelf && StudyClock.Seconds > markerUntil) marker.SetActive(false);
 
                 string state = isBack.HasValue ? "Où était le son ?  (stick haut = devant, bas = derrière)"
                                                : (feedback.Length > 0 ? feedback : "Gâchette droite : jouer un son au hasard");
-                display.Show($"Essai d'écoute devant / derrière\n<size=58>{state}\nScore : {correct} / {played}</size>", 0.45f);
+                string hrtf = StimulusController.LastHrtfInfo.Contains("hrtf_voices=")
+                    ? "\n<size=40>HRTF Meta XR Audio : " + (StimulusController.LastHrtfInfo.Contains("hrtf_voices=0;") || StimulusController.LastHrtfInfo.Contains("unavailable") ? "<color=#ff6a5a>inactif ?</color>" : "actif") +
+                      $"   indice avant/arrière {cfg.frontBackCueDb:0} dB</size>" : "";
+                display.Show($"Essai d'écoute devant / derrière\n<size=58>{state}\nScore : {correct} / {played}</size>{hrtf}", 0.45f);
                 display.Hints(H(StudyAction.Yes, "son au hasard"), H(StudyAction.Up, "haut : devant / bas : derrière"),
                               H(StudyAction.Test, "rejouer"), H(StudyAction.Next, "revenir"));
                 if (inp.Down(StudyAction.Next)) break;
@@ -273,6 +277,29 @@ namespace VRStudy
             if (p != null) Destroy(p.gameObject);
             Destroy(marker);
             yield return null;   // l'appui sur X ne doit pas aussi lancer la session
+        }
+
+        /// <summary>
+        /// Ajoute chaque réponse de l'essai d'écoute à VRStudy/essai_ecoute.csv (dossier de l'application) : le taux
+        /// de confusions devant / derrière peut ainsi être rapporté par participant et par réglage de l'indice.
+        /// </summary>
+        void SaveListeningAnswer(bool back, float azimuthDeg, bool answeredBack, bool correct, float cueDb)
+        {
+            try
+            {
+                string dir = System.IO.Path.Combine(Application.persistentDataPath, "VRStudy");
+                System.IO.Directory.CreateDirectory(dir);
+                string path = System.IO.Path.Combine(dir, "essai_ecoute.csv");
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                if (!System.IO.File.Exists(path))
+                    System.IO.File.WriteAllText(path, "date,participant,phase,source,azimut_deg,reponse,juste,indice_db,gain_devant_db,gain_derriere_db,hrtf\n");
+                System.IO.File.AppendAllText(path, string.Join(",",
+                    System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), $"P{participant:000}", mode.PhaseName(),
+                    back ? "derriere" : "devant", azimuthDeg.ToString("0.#", ci), answeredBack ? "derriere" : "devant", correct ? 1 : 0,
+                    cueDb.ToString("0.#", ci), config.soundGainFrontDb.ToString("0.#", ci), config.soundGainBackDb.ToString("0.#", ci),
+                    StimulusController.LastHrtfInfo.Replace(',', ' ')) + "\n");
+            }
+            catch (System.Exception e) { Debug.LogWarning("[VRStudy] essai_ecoute.csv : " + e.Message); }
         }
 
         /// <summary>Repère lumineux (haut-parleur stylisé) montré à l'emplacement de la source après la réponse.</summary>
@@ -314,7 +341,7 @@ namespace VRStudy
         IEnumerator RunSession()
         {
             string pid = $"P{participant:000}";
-            int seed = participant * 1009 + (mode == EnvironmentMode.Height ? 500 : 0);
+            int seed = participant * 1009 + (mode.IsHeight() ? 500 : 0);
             data = new DataSession(pid, mode, config, seed);
             running = true;
             Recenter();
@@ -325,7 +352,7 @@ namespace VRStudy
             imu.Session = data;
 
             StimulusController stim = null;
-            if (mode == EnvironmentMode.Height)   // pas de stimulus dans la salle neutre
+            if (mode.IsHeight())   // pas de stimulus dans la salle neutre
             {
                 stim = new GameObject("Stimuli").AddComponent<StimulusController>();
                 stim.Init(config, data, env.PlatformRig, seed, config.trialsPerBlock,

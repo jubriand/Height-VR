@@ -25,7 +25,7 @@ Tous les paramètres du protocole sont dans l'inspecteur de `StudySession > Conf
 
 | Étape | Qui | Commande |
 |---|---|---|
-| Écran de départ : choisir le numéro de participant et la phase | expérimentateur | stick gauche haut/bas (participant), gauche/droite (pré-test / acquisition), **X** pour valider |
+| Écran de départ : choisir le numéro de participant et la phase | expérimentateur | stick gauche haut/bas (participant), gauche/droite (salle blanche → hauteur → hauteur avec planche en verre), **X** pour valider |
 | La plateforme se recentre sous le participant, l'enregistrement IMU démarre | | automatique |
 | Tester son + vibration (écran de départ et habituation) | expérimentateur | grip gauche ou T |
 | Calibrer le bruit blanc à 90 dB(A) (écran de départ, mode acquisition) | expérimentateur | clic du stick gauche ou E (section 5) |
@@ -140,6 +140,15 @@ Si 90 dB(A) n'est pas atteint au gain maximal (+9,1 dB), les écouteurs ne sont 
 - `_session.json` contient aussi les deux gains et la date de calibration.
 
 Exposition : deux bruits de 1 s à 90 dB(A) par passation (plus les essais de calibration côté expérimentateur), très en dessous des valeurs limites d'exposition au bruit.
+
+
+## 5 bis. Planche en verre, ambiance discrète, avant / arrière (15/12/2026)
+
+- **Planche en verre** : 3e mode de l'écran de départ, « Acquisition (hauteur, planche en verre) ». Même ville, même plateforme, mêmes stimuli que la scène hauteur ; le plancher de la plateforme et la planche d'accès sont en verre feuilleté transparent (shader `VRStudy/Glass` : reflet de la ville, tranche verte, poussière légère). Les poutres passent sur les côtés pour laisser voir le vide sous la chaise. Fichiers : phase `hauteur_verre`, environnement `HeightGlass`. Réglages : `EnvironmentBuilder > glassPlatform / glassPlank / glassDirt`.
+- **Ambiance discrète** (`CityAmbienceSoft`, l'ancienne `CityAmbience` est conservée : décocher `softAmbience` pour la retrouver) : rumeur lointaine, vent doux grave, klaxons rares étouffés, goélands au loin, sans bruit large bande. Niveau fixé en RMS : `softAmbienceDbfs` = -46 dBFS, environ 30 dB sous le bruit blanc.
+- **Devant / derrière** : le spatialiseur Meta XR Audio (HRTF générique) est actif ; chaque son l'atteste dans les événements (`stimulus_hrtf`, `hrtf_voices` ≥ 1). Avec un HRTF générique et la tête immobile, les confusions devant / derrière restent fréquentes (≈ 28 % en moyenne, ≈ 7 % quand la tête bouge). `frontBackCueDb` (6 dB par défaut, 0 = HRTF seul) ajoute au bruit blanc les bandes directionnelles de Blauert (≈ 4 kHz : devant ; ≈ 1 kHz et 11 kHz : derrière). **Refaire la calibration 90 dB(A) devant et derrière après tout changement de ce réglage.** Le timbre diffère alors entre les deux conditions : à mentionner comme limite.
+- L'essai d'écoute (gâchette droite sur l'écran de départ en hauteur) enregistre maintenant chaque réponse dans `VRStudy/essai_ecoute.csv` (source, réponse, juste, réglage de l'indice, état du HRTF).
+- Vérifications sans casque (éditeur) : `HrtfCheck.Run` (il faut une sortie audio Windows active : sur Tourapidité le 15/12 aucune sortie ne tournait, test non abouti) enregistre le son reçu pour 8 directions avec et sans spatialiseur, `AudioReport.Run` en tire les spectres et les niveaux d'ambiance (Logs/audio_report.txt, WAV à écouter).
 
 ## 6. Limites à connaître
 

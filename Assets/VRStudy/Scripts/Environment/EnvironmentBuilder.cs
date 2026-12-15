@@ -31,6 +31,15 @@ namespace VRStudy
         public float platformGap = 3.2f;
         public float plankWidth = 0.32f;
 
+        [Header("Variante « planche en verre » (mode HeightGlass)")]
+        [Tooltip("Plancher de la plateforme en verre : on voit le vide sous la chaise. Les poutres passent alors sur les côtés.")]
+        public bool glassPlatform = true;
+        [Tooltip("Planche d'accès depuis le toit en verre.")]
+        public bool glassPlank = true;
+        [Tooltip("Épaisseur (m) du verre feuilleté du plancher.")]
+        public float glassThickness = 0.045f;
+        [Range(0f, 1f)] public float glassDirt = 0.35f;
+
         [Header("Chaise, table et écran (participant assis)")]
         public bool seated = true;
         public float seatHeight = 0.46f;            // assise de la chaise
@@ -51,6 +60,10 @@ namespace VRStudy
         [Tooltip("Vent d'ambiance (coupé pour l'instant à la demande de Julien).")]
         public bool windSound = false;
         [Tooltip("Rumeur de ville étouffée + vent, en fond discret (scène de hauteur)")] public bool cityAmbience = true;
+        [Tooltip("Coché : ambiance discrète du 15/12 (CityAmbienceSoft, lointaine, sans bruit large bande). Décoché : ancienne ambiance (CityAmbience).")]
+        public bool softAmbience = true;
+        [Tooltip("Niveau efficace de l'ambiance discrète (dB FS). -46 ≈ 30 dB sous le bruit blanc du stimulus.")]
+        [Range(-70f, -20f)] public float softAmbienceDbfs = -46f;
         [Range(0f, 1f)] public float windVolume = 0.35f;
         [Header("Rendu réaliste")]
         public bool neighbourTowers = true;
@@ -99,13 +112,13 @@ namespace VRStudy
             WorldRoot.SetParent(transform, false);
 
             RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Skybox;   // la ville remet son propre reflet
-            if (mode == EnvironmentMode.Height) BuildHeight();
+            if (mode.IsHeight()) BuildHeight();
             else BuildNeutralRoom();
 
             var cam = Camera.main;
             if (cam != null)
             {
-                cam.farClipPlane = mode == EnvironmentMode.Height ? cityRadius * 2.2f : 50f;
+                cam.farClipPlane = mode.IsHeight() ? cityRadius * 2.2f : 50f;
                 cam.nearClipPlane = 0.03f;
             }
         }
@@ -126,8 +139,15 @@ namespace VRStudy
             var deck = MaterialFactory.Textured(FacadeKit.Weathered(128, new Color(0.24f, 0.22f, 0.20f), new Color(0.46f, 0.42f, 0.38f), seed + 3, 6f, 0.25f), Color.white, 0.2f);
             var worn = MaterialFactory.Textured(FacadeKit.Weathered(64, new Color(0.45f, 0.36f, 0.10f), new Color(0.80f, 0.64f, 0.16f), seed + 4, 4f, 0.2f), Color.white, 0.2f);
 
-            Cube("PlatformSlab", PlatformRig, new Vector3(0, -platformThickness / 2f, 0),
-                 new Vector3(sw, platformThickness, sl), deck);
+            // variante en verre : même plateforme, plancher et/ou planche en verre feuilleté transparent
+            bool glassFloor = mode == EnvironmentMode.HeightGlass && glassPlatform;
+            bool glassBoard = mode == EnvironmentMode.HeightGlass && glassPlank;
+            Material glass = (glassFloor || glassBoard) ? GlassMaterial() : null;
+            if (glassFloor)
+                Cube("PlatformSlab", PlatformRig, new Vector3(0, -glassThickness / 2f, 0), new Vector3(sw, glassThickness, sl), glass);
+            else
+                Cube("PlatformSlab", PlatformRig, new Vector3(0, -platformThickness / 2f, 0),
+                     new Vector3(sw, platformThickness, sl), deck);
             // cadre en cornières rouillées autour de la dalle
             float fr = 0.06f;
             Cube("Frame_F", PlatformRig, new Vector3(0, -platformThickness / 2f, sl / 2 + fr / 2), new Vector3(sw + 2 * fr, platformThickness + 0.02f, fr), rust);
@@ -145,14 +165,16 @@ namespace VRStudy
             float wallZ = -sl / 2f - gapLen;
             for (int i = -1; i <= 1; i += 2)
             {
-                float x = i * sw * 0.32f;
+                // sous un plancher en verre, les poutres passent le long des bords pour dégager la vue vers le bas
+                float x = glassFloor ? i * (sw / 2f + fr + 0.07f) : i * sw * 0.32f;
                 Beam("Girder", PlatformRig, new Vector3(x, -platformThickness - 0.12f, sl / 2), new Vector3(x, -platformThickness - 0.12f, wallZ - 0.3f), new Vector2(0.12f, 0.22f), rust);
                 Beam("Strut", PlatformRig, new Vector3(x, -platformThickness - 0.2f, sl * 0.3f), new Vector3(x * 2f, -platformThickness - 4.5f, wallZ - 0.2f), new Vector2(0.11f, 0.11f), rust);
                 // platine boulonnée sur la façade
                 Cube("Plate", PlatformRig, new Vector3(x * 2f, -platformThickness - 4.5f, wallZ - 0.05f), new Vector3(0.5f, 0.5f, 0.06f), steel);
             }
-            Cube("CrossBrace", PlatformRig, new Vector3(0, -platformThickness - 0.12f, -sl / 2 - 0.05f), new Vector3(sw * 0.75f, 0.12f, 0.12f), rust);
-            Cube("CrossBrace", PlatformRig, new Vector3(0, -platformThickness - 0.12f, sl / 2 - 0.05f), new Vector3(sw * 0.75f, 0.12f, 0.12f), rust);
+            float braceW = glassFloor ? sw + 2 * fr + 0.26f : sw * 0.75f;
+            Cube("CrossBrace", PlatformRig, new Vector3(0, -platformThickness - 0.12f, -sl / 2 - 0.05f), new Vector3(braceW, 0.12f, 0.12f), rust);
+            Cube("CrossBrace", PlatformRig, new Vector3(0, -platformThickness - 0.12f, sl / 2 - 0.05f), new Vector3(braceW, 0.12f, 0.12f), rust);
             // câbles et tuyau le long de la console (détail du style de la référence)
             Beam("Cable", PlatformRig, new Vector3(sw * 0.12f, -platformThickness - 0.02f, -sl / 2), new Vector3(sw * 0.3f, -0.9f, wallZ), new Vector2(0.035f, 0.035f), MaterialFactory.Lit(new Color(0.05f, 0.05f, 0.05f), 0.4f));
             Beam("Pipe", PlatformRig, new Vector3(-sw / 2 - 0.12f, -0.15f, sl * 0.2f), new Vector3(-sw / 2 - 0.12f, -0.6f, wallZ), new Vector2(0.09f, 0.09f), rust);
@@ -163,7 +185,7 @@ namespace VRStudy
             float plankLen = gapLen + 0.6f;
             float plankZ = -sl / 2f - fr - plankLen / 2f + 0.1f;
             // (grand axe en x puis tourné de 90° : les fibres du bois suivent la longueur de la planche)
-            var plank = Cube("Plank", PlatformRig, new Vector3(0.05f, 0.02f, plankZ), new Vector3(plankLen, 0.04f, plankWidth), plankWood);
+            var plank = Cube("Plank", PlatformRig, new Vector3(0.05f, 0.02f, plankZ), new Vector3(plankLen, 0.04f, plankWidth), glassBoard ? glass : plankWood);
             plank.transform.localRotation = Quaternion.Euler(0, 92f, 0.4f);
             if (platformRailing)
             {
@@ -178,7 +200,7 @@ namespace VRStudy
             // ombres nettes du soleil sur le plancher et le bureau (chaise, bureau, écran, manettes)
             ContactShadows.Sun = sunLight;
             PlatformRig.gameObject.AddComponent<ContactShadows>().Init(
-                PlatformRig.Find("PlatformSlab")?.GetComponent<Renderer>(), PlatformRig.Find("Desk/Top")?.GetComponent<Renderer>(),
+                glassFloor ? null : PlatformRig.Find("PlatformSlab")?.GetComponent<Renderer>(), PlatformRig.Find("Desk/Top")?.GetComponent<Renderer>(),
                 new Color(0.52f, 0.54f, 0.62f));
 
             // --- tour : la plateforme est suspendue à platformGap m devant le bord du toit
@@ -239,7 +261,8 @@ namespace VRStudy
             // goélands qui tournent dans le canyon, sous la plateforme (parallaxe de profondeur)
             WorldRoot.gameObject.AddComponent<Birds>().Init(new Rect(-28f, 18f, 56f, 40f), 14, -280f, -25f, seed + 77, WorldRoot);
             // ambiance : clip précalculé (rumeur, vent, klaxons lointains), joué comme le bruit du stimulus
-            if (cityAmbience) WorldRoot.gameObject.AddComponent<CityAmbience>();
+            if (cityAmbience && softAmbience) WorldRoot.gameObject.AddComponent<CityAmbienceSoft>().levelDbfs = softAmbienceDbfs;
+            else if (cityAmbience) WorldRoot.gameObject.AddComponent<CityAmbience>();
             else if (windSound)
             {
                 var w = WorldRoot.gameObject.AddComponent<ProceduralWind>();
@@ -786,6 +809,49 @@ namespace VRStudy
                 var cam = Camera.main;
                 if (cam != null) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.white; }
             }
+        }
+
+        /// <summary>Verre feuilleté presque transparent (shader VRStudy/Glass) avec une fine poussière.</summary>
+        Material GlassMaterial()
+        {
+            var sh = Resources.Load<Shader>("VRStudy/Shaders/Glass") ?? Shader.Find("VRStudy/Glass");
+            if (sh == null)
+            {
+                Debug.LogError("[VRStudy] Shader VRStudy/Glass introuvable : verre remplacé par un matériau opaque.");
+                return MaterialFactory.Lit(new Color(0.55f, 0.75f, 0.72f), 0.95f);
+            }
+            var m = new Material(sh) { name = "Glass", enableInstancing = true };
+            // poussière et traces : bruit doux + quelques rayures fines
+            const int n = 256;
+            var tex = new Texture2D(n, n, TextureFormat.R8, true) { wrapMode = TextureWrapMode.Repeat, name = "GlassDirt" };
+            var r = new System.Random(seed + 41);
+            var px = new Color[n * n];
+            float ox = (float)r.NextDouble() * 100f, oy = (float)r.NextDouble() * 100f;
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = x / (float)n, v = y / (float)n;
+                float d = Mathf.PerlinNoise(ox + u * 6f, oy + v * 6f) * 0.6f + Mathf.PerlinNoise(ox + u * 23f, oy + v * 23f) * 0.4f;
+                d = Mathf.Clamp01((d - 0.52f) * 2.2f) * 0.45f;
+                px[y * n + x] = new Color(d, d, d, 1);
+            }
+            for (int k = 0; k < 40; k++)
+            {
+                float x0 = (float)r.NextDouble() * n, y0 = (float)r.NextDouble() * n;
+                float ang = (float)r.NextDouble() * Mathf.PI, len = 10f + (float)r.NextDouble() * 60f;
+                float b = 0.35f + 0.4f * (float)r.NextDouble();
+                for (float t = 0; t < len; t += 0.5f)
+                {
+                    int xi = ((int)(x0 + Mathf.Cos(ang) * t) % n + n) % n, yi = ((int)(y0 + Mathf.Sin(ang) * t) % n + n) % n;
+                    float vv = Mathf.Max(px[yi * n + xi].r, b);
+                    px[yi * n + xi] = new Color(vv, vv, vv, 1);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply(true, true);
+            m.SetTexture("_DirtTex", tex);
+            m.SetFloat("_DirtStrength", glassDirt);
+            return m;
         }
 
         GameObject Cube(string name, Transform parent, Vector3 center, Vector3 size, Material mat)
