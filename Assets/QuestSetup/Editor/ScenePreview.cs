@@ -21,6 +21,10 @@ public static class ScenePreview
         ("verre_4_gauche_bas", new Vector3(55, -60, 0)),
         ("verre_5_planche", new Vector3(38, 175, 0)),
         ("verre_6_droite_bas", new Vector3(65, 70, 0)),
+        // déplacement réel : yeux debout (1,62 m), le long du trajet
+        ("marche_1_debout_chaise", new Vector3(60, 180, 0)),
+        ("marche_2_sur_la_planche", new Vector3(62, 0, 0)),
+        ("marche_3_depuis_le_toit", new Vector3(28, 0, 0)),
     };
 
     /// <summary>Variante « planche en verre » : mêmes réglages, vues vers le bas, dans ../preview/verre.</summary>
@@ -92,7 +96,10 @@ public static class ScenePreview
             // vues du pied de la tour : penché au-dessus du bord avant de la plateforme (zoom : détail du parvis)
             bool foot = v.name.StartsWith("11") || v.name.StartsWith("12");
             cam.fieldOfView = v.name.StartsWith("16") ? 22f : v.name.StartsWith("12") ? 14f : v.name.StartsWith("13") ? 110f : 90f;
-            camGo.transform.SetPositionAndRotation(foot ? eye + new Vector3(0, -0.2f, 1.35f) : eye, Quaternion.Euler(v.euler));
+            Vector3 at = foot ? eye + new Vector3(0, -0.2f, 1.35f) : eye;
+            if (v.name.StartsWith("marche"))   // debout sur la plateforme, au milieu de la planche, au bord du toit
+                at = new Vector3(0, 1.62f, v.name.StartsWith("marche_1") ? -0.45f : v.name.StartsWith("marche_2") ? -env.platformLength / 2f - env.platformGap / 2f : -env.platformLength / 2f - env.platformGap - 0.5f);
+            camGo.transform.SetPositionAndRotation(at, Quaternion.Euler(v.euler));
             foreach (var d in Object.FindObjectsOfType<VRStudy.CloudDrift>()) d.Apply(cam, 0f);
             foreach (var b in Object.FindObjectsOfType<VRStudy.AxisBillboards>()) b.Apply(cam);
             foreach (var s in Object.FindObjectsOfType<VRStudy.SteamPlumes>()) s.Apply(cam, 0f);

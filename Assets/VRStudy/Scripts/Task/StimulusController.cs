@@ -202,7 +202,8 @@ namespace VRStudy
                 LastSourcePosition = pos;
                 // src_azimuth_deg : dans la scène ; head_azimuth_deg : par rapport au regard à cet instant
                 where = $"{(IsBack ? "back" : "front")};src_azimuth_deg={F(azimuthDeg)};head_azimuth_deg={F(SoundStage.HeadAzimuth(pos))};" +
-                        $"src_x={F(pos.x)};src_y={F(pos.y)};src_z={F(pos.z)};gain_db={F(appliedGainDb)}";
+                        $"src_x={F(pos.x)};src_y={F(pos.y)};src_z={F(pos.z)};gain_db={F(appliedGainDb)}" +
+                        (Camera.main != null ? $";head_to_src_m={F(Vector3.Distance(Camera.main.transform.position, pos))}" : "");   // en marchant, la distance n'est plus fixe
             }
 
             string soundInfo = "none", vibInfo = "none";

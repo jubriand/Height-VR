@@ -423,12 +423,18 @@ namespace VRStudy
             // la taille du participant ou l'origine du suivi (debout : le sol réel reste le sol)
             float y = env.seated ? head.y - (env.seatHeight + seatedEyeAboveSeat) : 0f;
             y = Mathf.Clamp(y, -1.2f, 1.2f);
+            // déplacement réel : sol virtuel = sol réel, pour que la marche et la position debout soient justes.
+            // Si la hauteur de tête est impossible (sol du Quest mal réglé), on garde le calage assis.
+            bool floorOk = head.y > 0.9f && head.y < 2.2f;
+            if (env.FreeWalk && floorOk) y = 0f;
+            else if (env.FreeWalk) Debug.LogWarning($"[VRStudy] Sol du Quest incohérent (tête à {head.y:0.00} m) : calage assis utilisé. Refaire le réglage du sol dans le casque.");
             env.WorldRoot.position = new Vector3(c.x, y, c.z);
             env.WorldRoot.rotation = Quaternion.LookRotation(fwd, Vector3.up);
             if (data != null)
                 data.Event("recenter", StudyState.Block,
                     $"x={c.x.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)};" +
                     $"z={c.z.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)};" +
+                    $"y={y.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)};free_walk={(env.FreeWalk ? 1 : 0)};" +
                     $"yaw={env.WorldRoot.eulerAngles.y.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}");
         }
 

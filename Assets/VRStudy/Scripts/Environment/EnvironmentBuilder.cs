@@ -39,6 +39,10 @@ namespace VRStudy
         [Tooltip("Épaisseur (m) du verre feuilleté du plancher.")]
         public float glassThickness = 0.045f;
         [Range(0f, 1f)] public float glassDirt = 0.35f;
+        [Tooltip("Déplacement réel : le sol virtuel est calé sur le sol réel (au lieu de la hauteur d'yeux assise), pour se lever et marcher sur le verre, la planche et le toit. Décoché : calage assis de la v3.")]
+        public bool glassFreeWalk = true;
+        /// <summary>Vrai si la scène en cours se parcourt en marchant (sol réel = sol virtuel).</summary>
+        public bool FreeWalk => mode == EnvironmentMode.HeightGlass && glassFreeWalk;
 
         [Header("Chaise, table et écran (participant assis)")]
         public bool seated = true;

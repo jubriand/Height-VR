@@ -157,3 +157,15 @@ Exposition : deux bruits de 1 s à 90 dB(A) par passation (plus les essais de ca
 - **Tremblement visuel (option)** : seule la plateforme virtuelle bouge, jamais la caméra, pour ne pas provoquer de cybercinétose.
 - **Latence de la vibration en UdpToPc** : Wi-Fi et sortie audio du PC, généralement entre 5 et 30 ms. Elle est mesurée à chaque stimulus par l'aller-retour (`vibration_ack`). À vérifier une fois avec un micro ou un accéléromètre sur le transducteur.
 - Le code n'a pas pu être compilé ici : signale-moi toute erreur de compilation, je corrige.
+
+## 5 ter. Déplacement réel dans la scène en verre (15/12/2026)
+
+- Version 3 validée conservée : étiquette git `v3-verre-validee`, APK `build/VRStudy_verre_v3_validee_20261215.apk`.
+- `EnvironmentBuilder.glassFreeWalk` (coché) : dans la scène en verre, le recentrage cale le sol virtuel sur le sol réel
+  du Quest au lieu de la hauteur d'yeux assise. Si la tête est à moins de 0,9 m ou plus de 2,2 m du sol, le calage
+  assis est gardé et un avertissement est écrit dans le journal (refaire le réglage du sol).
+- Recentrer (Y) **assis sur la vraie chaise, face à l'écran**. Le bord du toit est à environ 3,6 m derrière le centre de la chaise.
+- Limite du Quest en mode « à l'échelle d'une pièce » ; en mode stationnaire la scène est interrompue hors du petit cercle.
+- `recenter` enregistre aussi `y` et `free_walk` ; `stimulus_onset` enregistre `head_to_src_m`. Le son reste calé sur la
+  chaise : « devant / derrière » et 90 dB(A) ne sont valables que si le participant est assis au moment du stimulus.
+- APK à part : `-executeMethod QuestSetup.BuildVariant -vrstudySuffix marche` (fr.phd.vrstudy.marche).
